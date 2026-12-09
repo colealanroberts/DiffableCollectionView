@@ -46,7 +46,7 @@ Each number serves as a stable ID in this append-only example. The board below u
 
 ## A to-do board with targeted updates
 
-Show today's tasks in a grid and later tasks in a list. Tapping a task changes its completion state and reconfigures that cell by UUID.
+Show today's tasks as cards in a grid and later tasks as rows in a list. The cell builder receives the section identifier and uses it to choose a view. Tapping a task toggles its completion state and reconfigures that cell by UUID.
 
 ```swift
 import DiffableCollectionView
@@ -63,6 +63,10 @@ struct TodoBoard: View {
         let title: String
         let bucket: Bucket
         var isDone = false
+
+        var completionSymbol: String {
+            isDone ? "checkmark.circle.fill" : "circle"
+        }
     }
 
     @State
@@ -84,8 +88,15 @@ struct TodoBoard: View {
             )
         }
 
-        DiffableCollectionView(sections: sections, updater: $updater) { _, id in
-            todoRow(todosByID[id])
+        DiffableCollectionView(sections: sections, updater: $updater) { bucket, id in
+            if let todo = todosByID[id] {
+                switch bucket {
+                case .today:
+                    TodoCard(todo: todo) { toggle(id) }
+                case .later:
+                    TodoRow(todo: todo) { toggle(id) }
+                }
+            }
         } configure: { properties in
             properties.layoutBuilder = { bucket in
                 switch bucket {
@@ -96,24 +107,43 @@ struct TodoBoard: View {
         }
     }
 
-    @ViewBuilder
-    private func todoRow(_ todo: Todo?) -> some View {
-        if let todo {
-            Button {
-                toggle(todo.id)
-            } label: {
-                Label(todo.title, systemImage: todo.isDone ? "checkmark.circle.fill" : "circle")
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding()
+    private func toggle(_ id: UUID) {
+        guard let index = todos.firstIndex(where: { $0.id == id }) else { return }
+        todos[index].isDone.toggle()
+        updater = .reconfigure(id: id)
+    }
+
+    private struct TodoCard: View {
+        let todo: Todo
+        let onToggle: () -> Void
+
+        var body: some View {
+            Button(action: onToggle) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Image(systemName: todo.completionSymbol)
+                    Text(todo.title)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .padding()
+                .background(.blue.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
+                .padding(4)
             }
             .buttonStyle(.plain)
         }
     }
 
-    private func toggle(_ id: UUID) {
-        guard let index = todos.firstIndex(where: { $0.id == id }) else { return }
-        todos[index].isDone.toggle()
-        updater = .reconfigure(id: id)
+    private struct TodoRow: View {
+        let todo: Todo
+        let onToggle: () -> Void
+
+        var body: some View {
+            Button(action: onToggle) {
+                Label(todo.title, systemImage: todo.completionSymbol)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding()
+            }
+            .buttonStyle(.plain)
+        }
     }
 }
 ```
