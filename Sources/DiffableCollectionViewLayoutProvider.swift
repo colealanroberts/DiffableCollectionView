@@ -12,24 +12,31 @@ final class DiffableCollectionViewLayoutProvider<Section, ID> where Section: Has
 
     // MARK: - Private  Properties
 
-    private let content: [DiffableCollectionViewContent<Section, ID>]
-    private let properties: DiffableCollectionViewProperties<Section, ID>
+    weak var dataSource: DataSource<Section, ID>?
+    var layoutBuilder: (Section) -> DiffableCollectionViewLayout
 
     // MARK: - Init
 
     init(
-        content: [DiffableCollectionViewContent<Section, ID>],
         properties: DiffableCollectionViewProperties<Section, ID>
     ) {
-        self.content = content
-        self.properties = properties
+        self.layoutBuilder = properties.layoutBuilder
     }
 
-    func makeLayout() -> UICollectionViewCompositionalLayout {
-        UICollectionViewCompositionalLayout { [weak self] sectionIndex, layoutEnvironment in
-            guard let self else { fatalError() }
+    func makeLayout(scrollDirection: UICollectionView.ScrollDirection) -> UICollectionViewCompositionalLayout {
+        let layoutConfiguration = UICollectionViewCompositionalLayoutConfiguration()
+        layoutConfiguration.scrollDirection = scrollDirection
+        return UICollectionViewCompositionalLayout(sectionProvider: { [weak self] sectionIndex, layoutEnvironment in
+            guard let self, let sectionID = dataSource?.sectionIdentifier(for: sectionIndex) else {
+                var configuration = UICollectionLayoutListConfiguration(appearance: .plain)
+                configuration.showsSeparators = false
+                return NSCollectionLayoutSection.list(
+                    using: configuration,
+                    layoutEnvironment: layoutEnvironment
+                )
+            }
 
-            let layout = properties.layoutBuilder(content[sectionIndex].section)
+            let layout = layoutBuilder(sectionID)
             let section: NSCollectionLayoutSection
             var configuration = UICollectionLayoutListConfiguration(appearance: .plain)
 
@@ -144,6 +151,6 @@ final class DiffableCollectionViewLayoutProvider<Section, ID> where Section: Has
             section.interGroupSpacing = layout.interGroupSpacing
 
             return section
-        }
+        }, configuration: layoutConfiguration)
     }
 }

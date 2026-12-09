@@ -14,15 +14,17 @@ extension DiffableCollectionViewAdapter {
 
     static func makeCollectionView(
         using layout: UICollectionViewCompositionalLayout
-    ) -> UICollectionView {
-        UICollectionView(frame: .zero, collectionViewLayout: layout)
+    ) -> LayoutObservingCollectionView {
+        LayoutObservingCollectionView(frame: .zero, collectionViewLayout: layout)
     }
 
     static func makeDataSource(
         for collectionView: UICollectionView,
-        using cellBuilder: @escaping (Section, ID) -> Cell
+        using cellBuilder: @escaping (Section, ID) -> Cell?
     ) -> DataSource<Section, ID> {
-        let registration = CellRegistration<UICollectionViewCell, ID> { cell, indexPath, item in
+        let registration = CellRegistration<UICollectionViewCell, ID> { [weak collectionView] cell, indexPath, item in
+            guard let collectionView else { return }
+
             guard let dataSource = collectionView.dataSource as? DataSource<Section, ID> else {
                 assertionFailure("Expected `collectionView.dataSource` to be of type `DataSource`, got \(type(of: collectionView.dataSource)).")
                 return
@@ -33,10 +35,13 @@ extension DiffableCollectionViewAdapter {
                 return
             }
 
-            cell.contentConfiguration = UIHostingConfiguration {
-                cellBuilder(section, item)
+            guard let content = cellBuilder(section, item) else {
+                cell.contentConfiguration = nil
+                return
             }
-            .margins(.all, 0)
+
+            cell.contentConfiguration = UIHostingConfiguration { content }
+                .margins(.all, 0)
         }
 
         return DataSource(collectionView: collectionView) { collectionView, indexPath, item in
@@ -46,5 +51,14 @@ extension DiffableCollectionViewAdapter {
                 item: item
             )
         }
+    }
+}
+
+final class LayoutObservingCollectionView: UICollectionView {
+    var onLayout: ((UICollectionView) -> Void)?
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        onLayout?(self)
     }
 }
