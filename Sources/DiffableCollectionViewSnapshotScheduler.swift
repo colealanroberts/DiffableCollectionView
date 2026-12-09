@@ -7,8 +7,8 @@
 
 import Foundation
 
-/// `SnapshotScheduler` determines which dispatch queue is used for applying updates
-/// to the collection view's snapshot, ensuring thread-safety and performance optimization.
+/// Determines which dispatch queue prepares full snapshots. All snapshots are applied
+/// on the main actor. Use thread-safe section and item identifiers with a custom queue.
 ///
 /// - Cases:
 ///   - `main`: Executes updates on the main queue (`DispatchQueue.main/MainActor`).
@@ -32,5 +32,15 @@ public enum DiffableCollectionViewSnapshotScheduler {
 
     public static var background: Self {
         .queue(name: UUID().uuidString, qos: .background)
+    }
+
+    /// Returns the shared main queue or creates a serial queue for the custom configuration.
+    func materialize() -> DispatchQueue {
+        switch self {
+        case .main:
+            return .main
+        case .queue(let name, let qos):
+            return DispatchQueue(label: name, qos: qos)
+        }
     }
 }
