@@ -85,16 +85,7 @@ struct TodoBoard: View {
         }
 
         DiffableCollectionView(sections: sections, updater: $updater) { _, id in
-            if let todo = todosByID[id] {
-                Button {
-                    toggle(id)
-                } label: {
-                    Label(todo.title, systemImage: todo.isDone ? "checkmark.circle.fill" : "circle")
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding()
-                }
-                .buttonStyle(.plain)
-            }
+            todoRow(todosByID[id])
         } configure: { properties in
             properties.layoutBuilder = { bucket in
                 switch bucket {
@@ -102,6 +93,20 @@ struct TodoBoard: View {
                 case .later: .list()
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private func todoRow(_ todo: Todo?) -> some View {
+        if let todo {
+            Button {
+                toggle(todo.id)
+            } label: {
+                Label(todo.title, systemImage: todo.isDone ? "checkmark.circle.fill" : "circle")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding()
+            }
+            .buttonStyle(.plain)
         }
     }
 
